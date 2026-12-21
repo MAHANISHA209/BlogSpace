@@ -16,6 +16,9 @@ def get_db_connection():
         password=os.environ["DB_PASSWORD"],
         port="5432"
     )
+@app.route('/')
+def home():
+    return redirect(url_for('login'))
 
 
 # User Registration
