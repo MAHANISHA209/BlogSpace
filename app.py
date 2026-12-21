@@ -7,6 +7,26 @@ from werkzeug.security import generate_password_hash, check_password_hash
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "blogspace_secret_key")
 
+# Enable demo mode only on Render
+DEMO_MODE = os.environ.get("DEMO_MODE", "false").lower() == "true"
+
+# Sample demo data
+DEMO_POSTS = [
+    (
+        1,
+        "Welcome to BlogSpace",
+        "Welcome to BlogSpace! This is a sample blog post. "
+        "Users can create, read, edit and share their thoughts "
+        "through this blogging platform.",
+        "BlogSpace Admin"
+    )
+]
+
+DEMO_COMMENTS = [
+    ("This is a wonderful blog platform!", "Demo User"),
+    ("Nice work!", "Guest")
+]
+
 
 def get_db_connection():
     return psycopg2.connect(
@@ -16,6 +36,8 @@ def get_db_connection():
         password=os.environ["DB_PASSWORD"],
         port="5432"
     )
+
+
 @app.route('/')
 def home():
     return redirect(url_for('login'))
@@ -25,6 +47,11 @@ def home():
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     if request.method == 'POST':
+
+        if DEMO_MODE:
+            flash("Registration is disabled in demo mode.")
+            return redirect(url_for('login'))
+
         username = request.form['username']
         email = request.form['email']
         password = generate_password_hash(request.form['password'])
@@ -56,6 +83,12 @@ def register():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
+
+        if DEMO_MODE:
+            session['user_id'] = 1
+            session['username'] = "Demo User"
+            return redirect(url_for('dashboard'))
+
         email = request.form['email']
         password = request.form['password']
 
@@ -89,6 +122,13 @@ def dashboard():
     if 'user_id' not in session:
         return redirect(url_for('login'))
 
+    if DEMO_MODE:
+        return render_template(
+            'dashboard.html',
+            username=session['username'],
+            posts=DEMO_POSTS
+        )
+
     conn = get_db_connection()
     cur = conn.cursor()
 
@@ -117,6 +157,11 @@ def create_post():
         return redirect(url_for('login'))
 
     if request.method == 'POST':
+
+        if DEMO_MODE:
+            flash("Creating posts is disabled in demo mode.")
+            return redirect(url_for('dashboard'))
+
         title = request.form['title']
         content = request.form['content']
 
@@ -143,6 +188,22 @@ def create_post():
 def edit_post(post_id):
     if 'user_id' not in session:
         return redirect(url_for('login'))
+
+    if DEMO_MODE:
+        post = next(
+            (p[:3] for p in DEMO_POSTS if p[0] == post_id),
+            None
+        )
+
+        if post is None:
+            flash("Post not found!")
+            return redirect(url_for('dashboard'))
+
+        if request.method == 'POST':
+            flash("Editing is disabled in demo mode.")
+            return redirect(url_for('dashboard'))
+
+        return render_template('edit_post.html', post=post)
 
     conn = get_db_connection()
     cur = conn.cursor()
@@ -192,6 +253,10 @@ def delete_post(post_id):
     if 'user_id' not in session:
         return redirect(url_for('login'))
 
+    if DEMO_MODE:
+        flash("Deleting posts is disabled in demo mode.")
+        return redirect(url_for('dashboard'))
+
     conn = get_db_connection()
     cur = conn.cursor()
 
@@ -213,11 +278,31 @@ def delete_post(post_id):
     return redirect(url_for('dashboard'))
 
 
-# View Blog Post and Add Comments
+# View Blog Post and Comments
 @app.route('/post/<int:post_id>', methods=['GET', 'POST'])
 def view_post(post_id):
     if 'user_id' not in session:
         return redirect(url_for('login'))
+
+    if DEMO_MODE:
+        post = next(
+            (p for p in DEMO_POSTS if p[0] == post_id),
+            None
+        )
+
+        if post is None:
+            flash("Blog post not found!")
+            return redirect(url_for('dashboard'))
+
+        if request.method == 'POST':
+            flash("Adding comments is disabled in demo mode.")
+            return redirect(url_for('view_post', post_id=post_id))
+
+        return render_template(
+            'view_post.html',
+            post=post,
+            comments=DEMO_COMMENTS
+        )
 
     conn = get_db_connection()
     cur = conn.cursor()
@@ -259,7 +344,7 @@ def view_post(post_id):
         JOIN users ON comments.user_id = users.user_id
         WHERE comments.post_id = %s
         ORDER BY comments.created_at ASC
-    """, (post_id,))
+    """)
 
     comments = cur.fetchall()
 
