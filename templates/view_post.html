@@ -1,0 +1,37 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>BlogSpace - View Post</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <a href="/dashboard">Back to Dashboard</a>
+
+        <div class="post">
+            <h1>{{ post[1] }}</h1>
+            <p>{{ post[2] }}</p>
+            <small>Posted by {{ post[3] }}</small>
+        </div>
+
+        <hr>
+
+        <h2>Comments</h2>
+
+        <form method="POST">
+            <textarea name="comment" placeholder="Write your comment..." required></textarea>
+            <button type="submit">Add Comment</button>
+        </form>
+
+        {% for comment in comments %}
+        <div class="comment">
+            <strong>{{ comment[1] }}</strong>
+            <p>{{ comment[0] }}</p>
+        </div>
+        {% else %}
+        <p>No comments yet.</p>
+        {% endfor %}
+    </div>
+</body>
+</html>
